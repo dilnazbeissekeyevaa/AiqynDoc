@@ -20,8 +20,12 @@ class LLMError(Exception):
     pass
 
 
+class LLMFatalError(LLMError):
+    """Ошибка, которую бессмысленно повторять: неверный ключ, модель не найдена."""
+
+
 DEFAULT_MODELS = {
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.8-flash",
     "openai": "gpt-4o-mini",
     "anthropic": "claude-sonnet-4-5",
     "ollama": "qwen2.5:7b",
@@ -147,9 +151,9 @@ class LLMClient:
                     time.sleep(delay)
                     continue
                 if e.code in (401, 403):
-                    raise LLMError(f"Ключ API не принят (HTTP {e.code}). Проверьте .env. Ответ: {detail[:300]}")
+                    raise LLMFatalError(f"Ключ API не принят (HTTP {e.code}). Проверьте .env. Ответ: {detail[:300]}")
                 if e.code == 404:
-                    raise LLMError(f"Модель или адрес не найдены (HTTP 404): {self.model}. Ответ: {detail[:300]}")
+                    raise LLMFatalError(f"Модель или адрес не найдены (HTTP 404): {self.model}. Укажите другую модель в GEMINI_MODEL (список: aistudio.google.com). Ответ API: {detail[:400]}")
                 raise LLMError(f"HTTP {e.code}: {detail[:500]}")
             except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
                 if attempt < self.max_retries:

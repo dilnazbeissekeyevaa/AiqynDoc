@@ -35,7 +35,7 @@ cp .env.example .env               # Windows: copy .env.example .env
 ```
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=ваш_ключ
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 Файл `.env` указан в `.gitignore`, поэтому в репозиторий он не попадёт. Если указанная модель недоступна, возьмите актуальную Flash-модель из списка в AI Studio и пропишите её в `GEMINI_MODEL`.

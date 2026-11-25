@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import __version__
 from .ingest import IngestError, load_document
-from .llm import LLMError, client_from_env
+from .llm import LLMError, LLMFatalError, client_from_env
 from .review import check_requirements, check_set
 from .rules import run_rules
 from .segment import segment
@@ -113,8 +113,12 @@ def main(argv=None) -> int:
             log(f"Ошибка настройки модели: {e}")
             return 3
         log(f"Модель: {llm.label}")
-        assessments, req_issues, e1 = check_requirements(doc, llm, batch_size=args.batch_size, log=log)
-        set_criteria, set_issues, overall, e2 = check_set(doc, llm, log=log)
+        try:
+            assessments, req_issues, e1 = check_requirements(doc, llm, batch_size=args.batch_size, log=log)
+            set_criteria, set_issues, overall, e2 = check_set(doc, llm, log=log)
+        except LLMFatalError as e:
+            log(f"Остановлено: {e}")
+            return 3
         errors += e1 + e2
         llm_issues = req_issues + set_issues
         if not assessments and not set_criteria:

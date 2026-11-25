@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .criteria import REQ_KEYS, SET_KEYS, normalize_criterion, normalize_severity
-from .llm import LLMClient, LLMError
+from .llm import LLMClient, LLMError, LLMFatalError
 from .models import Document, Issue
 from . import prompts
 
@@ -26,6 +26,8 @@ def check_requirements(doc: Document, llm: LLMClient, batch_size: int = 8, log=p
         log(f"[LLM] проверка требований: пачка {n}/{len(batches)} ({ids[0]}…{ids[-1]})")
         try:
             data = llm.complete_json(prompts.SYSTEM, prompts.requirement_prompt(doc.lines, batch))
+        except LLMFatalError:
+            raise
         except LLMError as e:
             errors.append(f"Пачка {ids[0]}…{ids[-1]}: {e}")
             log(f"  ошибка: {e}")
@@ -65,6 +67,8 @@ def check_set(doc: Document, llm: LLMClient, log=print):
         log(f"[LLM] проверка набора: {name}")
         try:
             data = llm.complete_json(prompts.SYSTEM, builder(doc.lines, units))
+        except LLMFatalError:
+            raise
         except LLMError as e:
             errors.append(f"Проверка набора ({name}): {e}")
             log(f"  ошибка: {e}")
