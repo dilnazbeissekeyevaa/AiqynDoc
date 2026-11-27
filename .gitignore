@@ -55,3 +55,6 @@ Thumbs.db
 .cache/
 reports/
 uploads/
+
+# Аккаунты сайта (почта и хэши паролей)
+data/

@@ -125,7 +125,7 @@ def run_pipeline(input_path: str, output_path: str = "reports/report.md", *, pro
         "Дата прогона": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z"),
         "Модель": llm.label if llm else "не использовалась (только правила)",
         "Версия агента": agent_version(),
-        "Критерии": "ISO/IEC/IEEE 29148:2018 п. 5.2.5, 5.2.6; IEEE Std 830-1998 п. 4.3",
+        "Критерии": "ISO 29148:2018 п. 5.2.5, 5.2.6",
         "Длительность": f"{time.time() - t0:.0f} с",
     }
     if llm:

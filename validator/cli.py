@@ -12,7 +12,7 @@ from .pipeline import ROOT, PipelineError, load_env, run_pipeline
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="python -m validator",
-        description="ИИ-агент статической проверки документа с требованиями (ISO/IEC/IEEE 29148, IEEE 830).")
+        description="ИИ-агент статической проверки документа с требованиями (ISO 29148).")
     ap.add_argument("input", help="путь к документу требований (.md, .txt, .pdf, .docx)")
     ap.add_argument("-o", "--output", default="reports/report.md", help="путь к файлу отчёта (.md)")
     ap.add_argument("--json", help="дополнительно сохранить результаты в JSON (по умолчанию рядом с отчётом)")

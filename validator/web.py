@@ -1,4 +1,4 @@
-"""Веб-интерфейс агента: python -m validator.web  →  http://127.0.0.1:8000
+"""Сайт AiqynDoc: python -m validator.web  →  http://127.0.0.1:8000
 
 Сервер на стандартной библиотеке Python. Загружаете документ — агент проверяет его
 в фоне, страница показывает ход проверки и интерактивный отчёт.
@@ -18,6 +18,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+from http.cookies import SimpleCookie
+
+from .auth import COOKIE, SESSION_TTL, AuthError, UserStore
 from .ingest import SUPPORTED
 from .pipeline import ROOT, PipelineError, load_env, run_pipeline
 
@@ -26,6 +29,7 @@ UPLOADS = ROOT / "uploads"
 REPORTS = ROOT / "reports"
 SAMPLE = ROOT / "docs" / "requirements.md"
 MAX_UPLOAD = 20 * 1024 * 1024
+USERS = UserStore(ROOT / "data" / "users.json")
 
 JOBS: dict[str, dict] = {}
 LOCK = threading.Lock()
@@ -74,7 +78,7 @@ def _run_job(job_id: str, path: Path, name: str, offline: bool, model: str | Non
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ReqAgent/1.0"
+    server_version = "AiqynDoc/1.0"
 
     def log_message(self, fmt, *args):
         pass
@@ -90,14 +94,57 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, obj, code: int = 200):
-        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+    def _json(self, obj, code: int = 200, extra: dict | None = None):
+        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", extra)
+
+    def _token(self) -> str | None:
+        c = SimpleCookie(self.headers.get("Cookie", ""))
+        return c[COOKIE].value if COOKIE in c else None
+
+    def _body_json(self) -> dict:
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        if not 0 < length <= 64 * 1024:
+            return {}
+        try:
+            obj = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return {}
+        return obj if isinstance(obj, dict) else {}
+
+    @staticmethod
+    def _cookie(token: str, max_age: int = SESSION_TTL) -> dict:
+        return {"Set-Cookie": f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}"}
+
+    def _auth(self, path: str):
+        """POST /api/auth/* и /api/plan."""
+        try:
+            if path in ("/api/auth/signup", "/api/auth/signin"):
+                b = self._body_json()
+                if path.endswith("signup"):
+                    user, tok = USERS.signup(b.get("name", ""), b.get("email", ""), b.get("password", ""),
+                                             b.get("company", ""))
+                else:
+                    user, tok = USERS.signin(b.get("email", ""), b.get("password", ""))
+                return self._json({"user": user}, 200, self._cookie(tok))
+            if path == "/api/auth/signout":
+                USERS.signout(self._token())
+                return self._json({"user": None}, 200, self._cookie("", 0))
+            if path == "/api/plan":
+                user = USERS.user_by_token(self._token())
+                if not user:
+                    raise AuthError("Сначала войдите в аккаунт", 401)
+                return self._json({"user": USERS.set_plan(user["email"], self._body_json().get("plan", ""))})
+        except AuthError as e:
+            return self._json({"error": str(e)}, e.code)
+        return self._json({"error": "not found"}, 404)
 
     # ------------------------------------------------------------ GET
     def do_GET(self):  # noqa: N802
         path = self.path.split("?", 1)[0]
         if path in ("/", "/index.html"):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path == "/api/auth/me":
+            return self._json({"user": USERS.user_by_token(self._token())})
         if path == "/api/config":
             latest = REPORTS / "report.json"
             return self._json({**_model_info(), "sample": SAMPLE.exists(), "latest": latest.exists(),
@@ -138,7 +185,10 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------ POST
     def do_POST(self):  # noqa: N802
-        if self.path != "/api/run":
+        path = self.path.split("?", 1)[0]
+        if path.startswith("/api/auth/") or path == "/api/plan":
+            return self._auth(path)
+        if path != "/api/run":
             return self._json({"error": "not found"}, 404)
         with LOCK:
             if any(j["status"] == "running" for j in JOBS.values()):
@@ -172,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m validator.web", description="Веб-интерфейс агента проверки требований")
+    ap = argparse.ArgumentParser(prog="python -m validator.web", description="AiqynDoc — сайт агента проверки требований")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--no-browser", action="store_true", help="не открывать браузер автоматически")
@@ -180,7 +230,7 @@ def main(argv=None) -> int:
     load_env(ROOT / ".env")
     srv = ThreadingHTTPServer((args.host, args.port), Handler)
     url = f"http://{args.host}:{args.port}"
-    print(f"Сайт агента запущен: {url}\nОстановить: Ctrl+C", flush=True)
+    print(f"AiqynDoc запущен: {url}\nОстановить: Ctrl+C", flush=True)
     if not args.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
