@@ -146,6 +146,10 @@ class LLMClient:
                 detail = e.read().decode("utf-8", errors="replace")
                 if e.code in (429, 500, 502, 503, 504) and attempt < self.max_retries:
                     delay = self._retry_delay(e, detail, attempt)
+                    if e.code == 429 and delay > 300:
+                        raise LLMFatalError(
+                            f"Исчерпан лимит бесплатных запросов на этом ключе (сервис просит подождать "
+                            f"~{delay / 3600:.1f} ч). Возьмите ключ с другого Google-аккаунта.")
                     self.stats["retries"] += 1
                     self.log(f"  LLM: HTTP {e.code}, повтор через {delay:.0f} с…")
                     time.sleep(delay)

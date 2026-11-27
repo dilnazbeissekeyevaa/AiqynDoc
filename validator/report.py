@@ -150,6 +150,7 @@ def render(ctx: dict) -> str:
     w("| Критерий | Источник | Оценка | Комментарий | Замечания |")
     w("| :--- | :--- | :--- | :--- | :--- |")
     set_status = ctx.get("set_criteria", {})
+    computed_set = {}
     for c in SET_CRITERIA:
         hits = [i for i in set_issues if i.criterion == c["key"]]
         st = set_status.get(c["key"], {})
@@ -158,6 +159,8 @@ def render(ctx: dict) -> str:
             worst = min(hits, key=lambda i: SEVERITY_ORDER[i.severity]).severity
             computed = "violation" if worst in ("critical", "major") else "partial"
             status = computed if status in (None, "ok") or SEVERITY_ORDER[worst] < 2 else status
+        computed_set[c["key"]] = {"status": status, "comment": st.get("comment", ""),
+                                  "issues": [i.code for i in hits]}
         w(f"| {c['name']} | {c['ref']} | {STATUS.get(status, STATUS[None])} | {esc(st.get('comment', ''), 200)} | "
           f"{', '.join(i.code for i in hits) or '—'} |")
     w("")
@@ -237,6 +240,7 @@ def render(ctx: dict) -> str:
     if ctx.get("offline"):
         verdict += " (Оценка только по правилам, без модели — смысловые противоречия не проверялись.)"
     w(verdict + "\n")
+    level = "block" if n_crit else ("warn" if n_major else "ok")
     w("**Что исправить в первую очередь:**\n")
     top, seen = [], set()
     for i in issues:
@@ -252,6 +256,19 @@ def render(ctx: dict) -> str:
         fix = i.fix or i.problem
         w(f"{k}. **{i.code}** ({where}, {criterion_name(i.criterion, i.scope)}): {esc(fix, 300)}")
     w("")
+    ctx["computed"] = {
+        "set_status": computed_set,
+        "summary": {
+            "verdict_level": level, "verdict_text": verdict.replace("**", ""),
+            "units": len(units), "checked": len(checkable), "requirements": len(reqs),
+            "with_issues": len(with_issues), "issues": len(issues), "req_issues": len(req_issues),
+            "set_issues": len(set_issues), "critical": n_crit, "major": n_major,
+            "minor": sev.get("minor", 0), "dropped": ctx.get("dropped", 0),
+            "fix_first": [{"code": i.code, "where": ", ".join(i.unit_ids) or _loc(i),
+                           "criterion": criterion_name(i.criterion, i.scope), "text": i.fix or i.problem,
+                           "severity": i.severity} for i in top],
+        },
+    }
 
     # ---------------------------------------------------------------- Приложения
     w("## Приложение А. Методика\n")
