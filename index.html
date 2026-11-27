@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiqynDoc — ИИ-ревью технических заданий</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%232C9A3F%22/%3E%3Cpath d=%22M16 26V17C16 10 24 9 25 14C26 18 21 19 20.5 16C20.2 14.3 22 14 22.5 15.3M16 17C16 10 8 9 7 14C6 18 11 19 11.5 16C11.8 14.3 10 14 9.5 15.3%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.2%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F9F6EC; --sheet:#FFFFFF; --ink:#16271C; --graphite:#5A6458; --rule:#E3DECD; --rule-2:#EFEBDF; --cream:#FBF5E3;
+  --brand:#2C9A3F; --brand-2:#3DB352; --brand-deep:#1E4A2D; --brand-night:#15331F; --brand-soft:#E7F4DF; --lime:#BDE57A;
+  --gold:#E3B23C; --gold-soft:#F8EDCB;
+  --crit:#C8322F; --crit-soft:#FBEAEA; --major:#B96A0C; --major-soft:#FCF1E2; --minor:#857612; --minor-soft:#F4F0D8;
+  --ok:#1F8A55; --ok-soft:#E2F3E9;
+  --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --display:"Manrope","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+a{color:var(--brand)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+[hidden]{display:none!important}
+
+
+/* кнопки */
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--ink);background:var(--ink);color:#fff;padding:10px 18px;border-radius:6px;font-weight:500;cursor:pointer;text-decoration:none}
+.btn:hover{background:#22382B}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+.btn.ghost:hover{border-color:var(--ink)}
+.btn.pencil{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.pencil:hover{background:#238533}
+.linkbtn{background:none;border:0;padding:0;color:var(--brand);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+/* экран загрузки */
+.how{list-style:none;margin:0;padding:0;counter-reset:s;border-top:1px solid var(--rule);max-width:560px}
+.how li{counter-increment:s;display:grid;grid-template-columns:36px 1fr;gap:6px;padding:12px 0;border-bottom:1px solid var(--rule-2)}
+.how li::before{content:counter(s);font-family:var(--mono);color:var(--brand);font-size:14px;padding-top:1px}
+.how b{font-weight:600}
+.how span{color:var(--graphite)}
+
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:28px;box-shadow:0 1px 0 var(--rule-2),0 12px 32px -18px rgba(5,42,25,.25)}
+.drop{border:2px dashed #B5DC97;border-radius:8px;padding:38px 22px;text-align:center;cursor:pointer;transition:background .15s,border-color .15s;background:#FAFDFB}
+.drop.over,.drop:hover{background:var(--brand-soft);border-color:var(--brand)}
+.drop h3{margin:12px 0 4px;font-size:18px;font-weight:600}
+.drop p{margin:0;color:var(--graphite);font-size:14px}
+.drop .file{margin-top:14px;font-family:var(--mono);font-size:13px;color:var(--brand)}
+.field{margin-top:22px}
+.field label.t{display:block;font-weight:500;margin-bottom:8px;font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:7px;padding:3px;background:var(--paper)}
+.seg button{border:0;background:none;padding:7px 14px;border-radius:5px;cursor:pointer;color:var(--graphite)}
+.seg button[aria-pressed=true]{background:var(--sheet);color:var(--ink);box-shadow:0 1px 2px rgba(5,42,25,.15);font-weight:500}
+.hint{font-size:13px;color:var(--graphite);margin-top:8px}
+.input{width:100%;padding:9px 12px;border:1px solid var(--rule);border-radius:6px;background:var(--sheet)}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:26px}
+.err{margin-top:18px;padding:12px 14px;border-radius:6px;background:var(--crit-soft);color:#8f1f1c;font-size:14px;white-space:pre-wrap}
+
+/* экран прогресса */
+.run{max-width:860px;margin:56px auto;display:grid;grid-template-columns:300px 1fr;gap:36px}
+.run h2{font-size:26px;margin:0 0 4px;letter-spacing:-.015em}
+.run .sub{color:var(--graphite);margin:0 0 26px;font-size:14px;word-break:break-all}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{position:relative;padding:0 0 22px 30px;color:var(--graphite)}
+.steps li::before{content:"";position:absolute;left:5px;top:6px;width:10px;height:10px;border-radius:50%;border:2px solid var(--rule);background:var(--sheet)}
+.steps li::after{content:"";position:absolute;left:10px;top:20px;bottom:2px;width:2px;background:var(--rule-2)}
+.steps li:last-child::after{display:none}
+.steps li.active{color:var(--ink);font-weight:500}
+.steps li.active::before{border-color:var(--brand);background:var(--brand);box-shadow:0 0 0 4px var(--brand-soft);animation:pulse 1.4s ease-in-out infinite}
+.steps li.done{color:var(--ink)}
+.steps li.done::before{border-color:var(--ok);background:var(--ok)}
+.steps li.skip{text-decoration:line-through;opacity:.6}
+.steps .bar{height:4px;background:var(--rule-2);border-radius:2px;margin-top:8px;overflow:hidden;max-width:200px}
+.steps .bar i{display:block;height:100%;background:var(--brand);width:0;transition:width .4s}
+.steps small{display:block;font-weight:400;color:var(--graphite);font-size:12.5px}
+@keyframes pulse{50%{box-shadow:0 0 0 7px var(--brand-soft)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.console{background:#0B2016;color:#CFE0D5;border-radius:8px;padding:16px 18px;font:12.5px/1.6 var(--mono);height:390px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.console .w{color:#F1B45C}.console .e{color:#FF8A80}.console .g{color:#8FD6A8}
+.timer{font-family:var(--mono);font-size:13px;color:var(--graphite);margin-top:10px}
+
+/* экран результата */
+.res-head{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;justify-content:space-between;padding:34px 0 22px}
+.res-head h2{margin:0;font-size:30px;letter-spacing:-.02em;line-height:1.15}
+.res-head .meta{color:var(--graphite);font-size:14px;margin-top:6px}
+.res-head .btns{display:flex;gap:10px;flex-wrap:wrap}
+
+.verdict{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start;padding:20px 24px;border-radius:10px;border:1px solid}
+.verdict.block{background:var(--crit-soft);border-color:#EFC3C1}
+.verdict.warn{background:var(--major-soft);border-color:#EED3AE}
+.verdict.ok{background:var(--ok-soft);border-color:#BFE0CC}
+.verdict .mark{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:22px}
+.verdict.block .mark{background:var(--crit)}.verdict.warn .mark{background:var(--major)}.verdict.ok .mark{background:var(--ok)}
+.verdict p{margin:0;font-size:16.5px;max-width:80ch}
+.verdict p b{display:block;font-size:19px;margin-bottom:2px}
+
+.figures{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid var(--rule);border-radius:10px;background:var(--sheet);margin:18px 0 28px;overflow:hidden}
+.fig{padding:16px 18px;border-right:1px solid var(--rule-2)}
+.fig:last-child{border-right:0}
+.fig b{display:block;font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.fig span{font-size:13px;color:var(--graphite)}
+.fig.crit b{color:var(--crit)}.fig.major b{color:var(--major)}.fig.minor b{color:var(--minor)}
+
+.split{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;margin-bottom:34px}
+.panel h3{font-size:17px;margin:0 0 12px;font-weight:600}
+.fixlist{margin:0;padding:0;list-style:none;counter-reset:f}
+.fixlist li{counter-increment:f;display:grid;grid-template-columns:28px 1fr;gap:8px;padding:10px 0;border-top:1px solid var(--rule-2)}
+.fixlist li::before{content:counter(f);font-family:var(--mono);color:var(--brand);font-weight:500}
+.fixlist .w{font-size:13px;color:var(--graphite)}
+.crits .row{display:grid;grid-template-columns:minmax(120px,200px) 1fr 28px;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.crits .track{height:8px;background:var(--rule-2);border-radius:4px;overflow:hidden}
+.crits .track i{display:block;height:100%;background:var(--brand);border-radius:4px}
+.crits .n{font-family:var(--mono);font-size:13px;text-align:right}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin-bottom:22px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:11px 14px;cursor:pointer;color:var(--graphite);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--brand);font-weight:500}
+.tabs .c{font-family:var(--mono);font-size:12px;margin-left:4px;color:var(--graphite)}
+
+/* фильтры */
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.chip{border:1px solid var(--rule);background:var(--sheet);border-radius:20px;padding:5px 12px;cursor:pointer;font-size:13.5px;display:inline-flex;gap:7px;align-items:center}
+.chip[aria-pressed=false]{opacity:.5}
+.chip .sw{width:9px;height:9px;border-radius:50%}
+.filters select,.filters input{padding:6px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--sheet);font-size:13.5px}
+.filters input{min-width:220px;flex:1;max-width:340px}
+.count{font-size:13px;color:var(--graphite);margin-left:auto}
+
+/* замечание */
+.issue{background:var(--sheet);border:1px solid var(--rule);border-left:4px solid var(--c,var(--rule));border-radius:4px 8px 8px 4px;padding:16px 20px;margin-bottom:12px}
+.issue.critical{--c:var(--crit)}.issue.major{--c:var(--major)}.issue.minor{--c:var(--minor)}
+.issue .h{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;margin-bottom:10px}
+.issue .code{font-family:var(--mono);font-size:13px;color:var(--graphite)}
+.issue .crit{font-weight:600}
+.sev{font-size:12.5px;padding:1px 8px;border-radius:10px;font-weight:500}
+.sev.critical{background:var(--crit-soft);color:var(--crit)}.sev.major{background:var(--major-soft);color:var(--major)}.sev.minor{background:var(--minor-soft);color:var(--minor)}
+.src{font-size:12.5px;color:var(--graphite)}
+.issue .refs{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.ref{font-family:var(--mono);font-size:12px;border:1px solid var(--rule);background:var(--paper);border-radius:4px;padding:1px 7px;cursor:pointer}
+.ref:hover{border-color:var(--brand);color:var(--brand)}
+blockquote.q{margin:0 0 10px;padding:8px 12px;background:var(--paper);border-left:2px solid var(--brand);font-size:14px;border-radius:0 4px 4px 0}
+blockquote.q .ln{font-family:var(--mono);font-size:12px;color:var(--brand);margin-right:8px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.issue p{margin:0 0 8px;max-width:95ch}
+.fix{background:var(--ok-soft);border-radius:6px;padding:8px 12px;font-size:14px;max-width:95ch}
+.fix b{color:var(--ok);font-weight:600}
+.empty{padding:40px;text-align:center;color:var(--graphite);border:1px dashed var(--rule);border-radius:8px}
+
+/* документ с пометками на полях */
+.docview{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.paper{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:18px 0;font:13px/1.7 var(--mono);overflow-x:auto}
+.ln-row{display:grid;grid-template-columns:52px 14px minmax(0,1fr);padding-right:18px;cursor:default}
+.ln-row .no{text-align:right;color:#A7B0BD;padding-right:10px;user-select:none}
+.ln-row .mk{align-self:center;width:6px;height:6px;border-radius:50%}
+.ln-row .tx{white-space:pre-wrap;word-break:break-word;min-height:1.7em}
+.ln-row.has{cursor:pointer}
+.ln-row.has.critical{background:linear-gradient(90deg,var(--crit-soft),transparent 70%)}
+.ln-row.has.major{background:linear-gradient(90deg,var(--major-soft),transparent 70%)}
+.ln-row.has.minor{background:linear-gradient(90deg,var(--minor-soft),transparent 70%)}
+.ln-row.has.critical .mk{background:var(--crit)}.ln-row.has.major .mk{background:var(--major)}.ln-row.has.minor .mk{background:var(--minor)}
+.ln-row.sel{outline:2px solid var(--brand);outline-offset:-2px}
+.ln-row .tx mark{background:none;color:inherit;text-decoration:underline wavy var(--crit);text-decoration-skip-ink:none;text-underline-offset:3px}
+.ln-row.major .tx mark{text-decoration-color:var(--major)}.ln-row.minor .tx mark{text-decoration-color:var(--minor)}
+.margin{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+.margin .note{border-left:3px solid var(--brand);padding:4px 0 4px 14px;margin-bottom:16px}
+.margin .note h4{margin:0 0 4px;font-size:14px}
+.margin .note p{margin:0 0 6px;font-size:13.5px;color:var(--ink)}
+.margin .note .fx{font-size:13px;color:var(--ok)}
+.margin .lead{color:var(--graphite);font-size:14px;border:1px dashed var(--rule);border-radius:8px;padding:16px}
+
+/* матрица */
+.matrix{width:100%;border-collapse:collapse;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;font-size:13.5px}
+.matrix th,.matrix td{padding:7px 8px;border-bottom:1px solid var(--rule-2);text-align:left}
+.matrix th{font-weight:500;color:var(--graphite);font-size:12.5px;position:sticky;top:0;background:var(--sheet)}
+.matrix th.cc,.matrix td.cc{text-align:center;width:58px}
+.matrix tbody tr{cursor:pointer}
+.matrix tbody tr:hover{background:var(--paper)}
+.matrix .id{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+.matrix .src2{max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--graphite)}
+.matrix .tx{color:var(--graphite);max-width:360px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell{display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:middle}
+.cell.ok{background:var(--ok-soft);border:1px solid #BFE0CC}
+.cell.critical{background:var(--crit)}.cell.major{background:var(--major)}.cell.minor{background:#C2B13A}
+.cell.na{background:var(--rule-2)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--graphite);margin:0 0 14px}
+.legend span{display:inline-flex;gap:7px;align-items:center}
+
+/* набор */
+.setgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.setc{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:16px 18px}
+.setc .hh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.setc h4{margin:0;font-size:15.5px}
+.setc .ref2{font-size:12.5px;color:var(--graphite);margin:2px 0 8px}
+.st{font-size:12.5px;padding:2px 9px;border-radius:10px;white-space:nowrap;font-weight:500}
+.st.ok{background:var(--ok-soft);color:var(--ok)}.st.partial{background:var(--major-soft);color:var(--major)}.st.violation{background:var(--crit-soft);color:var(--crit)}.st.none{background:var(--rule-2);color:var(--graphite)}
+.overall{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:16px 20px;margin-bottom:16px;max-width:95ch}
+
+.pass{border-collapse:collapse;background:var(--sheet);border:1px solid var(--rule);font-size:14px;min-width:min(720px,100%)}
+.pass td{padding:9px 14px;border-bottom:1px solid var(--rule-2);vertical-align:top}
+.pass td:first-child{color:var(--graphite);width:200px}
+
+/* боковая панель требования */
+.drawer{position:fixed;inset:0;display:flex;justify-content:flex-end;background:rgba(5,42,25,.32);z-index:20}
+.drawer .in{width:min(560px,100%);background:var(--paper);height:100%;overflow:auto;padding:26px 28px;box-shadow:-12px 0 40px rgba(5,42,25,.2);animation:slide .2s ease-out}
+@keyframes slide{from{transform:translateX(24px);opacity:0}}
+.drawer .close{float:right}
+.drawer h3{margin:0 0 4px;font-size:22px}
+.drawer .sec{color:var(--graphite);font-size:13.5px;margin-bottom:14px}
+.drawer .body{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;font:13px/1.65 var(--mono);white-space:pre-wrap;margin-bottom:16px}
+.drawer .summ{margin:0 0 18px;font-size:15px}
+
+
+
+/* ===== AiqynDoc: шапка ===== */
+header.top{background:rgba(255,255,255,.94);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:15}
+header.top .wrap{display:flex;align-items:center;gap:22px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);cursor:pointer}
+.brand svg{flex:none}
+.brand .wm{font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:-.02em}
+.brand .wm i{font-style:normal;color:var(--brand)}
+.brand small{display:block;font-weight:400;color:var(--graphite);font-size:12px;line-height:1.1;margin-top:1px}
+.nav{display:flex;gap:4px}
+.nav a{color:var(--graphite);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14.5px}
+.nav a:hover{color:var(--ink);background:var(--paper)}
+.top .spacer{flex:1}
+.keychip{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--graphite);padding:5px 10px;border:1px solid var(--rule);border-radius:20px;background:var(--paper);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.dot.off{background:var(--major)}
+.authbox{display:flex;gap:8px;align-items:center}
+.btn.sm{padding:7px 14px;font-size:14px}
+.userbtn{display:flex;align-items:center;gap:9px;border:1px solid var(--rule);background:var(--sheet);border-radius:24px;padding:4px 12px 4px 4px;cursor:pointer}
+.userbtn:hover{border-color:var(--brand)}
+.ava{width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:600;font-size:13px}
+.userbtn .nm{font-size:14px;font-weight:500;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-pill{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--rule-2);color:var(--graphite)}
+.plan-pill.business{background:var(--gold-soft);color:#7A5A12}
+.umenu{position:absolute;right:0;top:calc(100% + 8px);background:var(--sheet);border:1px solid var(--rule);border-radius:10px;box-shadow:0 14px 34px -14px rgba(5,42,25,.35);min-width:240px;padding:8px;z-index:30}
+.umenu .who{padding:8px 10px 10px;border-bottom:1px solid var(--rule-2);margin-bottom:6px;font-size:13px;color:var(--graphite)}
+.umenu .who b{display:block;color:var(--ink);font-size:14.5px}
+.umenu button,.umenu a{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px;color:var(--ink);text-decoration:none}
+.umenu button:hover,.umenu a:hover{background:var(--paper)}
+
+/* ===== орнамент ===== */
+.band{display:block;width:100%;height:18px}
+.band.thin{height:12px}
+
+/* ===== герой ===== */
+.hero{position:relative;overflow:hidden;color:var(--ink);background:radial-gradient(900px 520px at 78% 30%,#FFFDF5 0%,rgba(255,253,245,0) 70%),radial-gradient(700px 420px at 8% 100%,#F4EBCB 0%,rgba(244,235,203,0) 70%),var(--cream);--pm-a:#E9EFCB;--pm-b:#F1E4BD}
+.hero .pat{position:absolute;inset:0;width:100%;height:100%;opacity:1;-webkit-mask-image:linear-gradient(100deg,rgba(0,0,0,.9) 0%,rgba(0,0,0,.25) 40%,rgba(0,0,0,.7) 100%);mask-image:linear-gradient(100deg,rgba(0,0,0,.9) 0%,rgba(0,0,0,.25) 40%,rgba(0,0,0,.7) 100%)}
+.hero .gl{position:absolute;pointer-events:none;overflow:visible}
+.hero .gl.lime{right:-170px;top:-70px;width:560px;height:560px;transform:rotate(-14deg)}
+.hero .gl.gold{left:-210px;bottom:-90px;width:300px;height:300px;transform:rotate(22deg)}
+.hero .gl.lime2{left:43%;top:26px;width:120px;height:120px;transform:rotate(12deg);opacity:.95}
+@media (prefers-reduced-motion:no-preference){
+  .hero .gl.lime{animation:float 9s ease-in-out infinite}
+  .hero .gl.gold{animation:float2 11s ease-in-out infinite}
+  .hero .gl.lime2{animation:float2 8s ease-in-out infinite}
+}
+@keyframes float{50%{transform:rotate(-10deg) translateY(-12px)}}
+@keyframes float2{50%{transform:rotate(16deg) translateY(10px)}}
+.hero .wrap{position:relative}
+.intro{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;padding:76px 0 70px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--brand);background:rgba(255,255,255,.7);border:1px solid #CFE6BE;border-radius:20px;padding:5px 12px;margin-bottom:22px}
+.intro h1{font-family:var(--display);font-size:54px;line-height:1.04;letter-spacing:-.03em;font-weight:800;margin:0 0 20px;max-width:13ch;color:var(--brand-deep)}
+.intro h1 em{font-style:normal;color:var(--brand);background:linear-gradient(transparent 68%,rgba(227,178,60,.38) 68%)}
+.intro .lede{font-size:18px;color:var(--graphite);max-width:52ch;margin:0 0 30px}
+.kpis{display:flex;flex-wrap:wrap;gap:0;border-top:1px solid var(--rule);padding-top:22px;max-width:560px}
+.kpi{flex:1;min-width:140px;padding-right:18px}
+.kpi b{display:block;font-family:var(--display);font-size:30px;font-weight:800;color:var(--brand-deep);letter-spacing:-.02em}
+.kpi span{font-size:13px;color:var(--graphite)}
+.hero .sheet{color:var(--ink);box-shadow:0 34px 70px -34px rgba(60,70,20,.45),0 2px 0 rgba(255,255,255,.8) inset;border:0;position:relative;background:#fff}
+.hero .sheet::before{content:"";position:absolute;inset:-1px;border-radius:12px;padding:1px;background:linear-gradient(140deg,var(--gold),rgba(189,229,122,.8) 45%,transparent 70%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.sheet .cardtitle{font-family:var(--display);font-weight:700;font-size:18px;margin:0 0 14px}
+
+/* ===== секции лендинга ===== */
+.sec-block{padding:76px 0 20px}
+.sec-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:30px}
+.sec-head h2{font-family:var(--display);font-size:34px;letter-spacing:-.025em;margin:0;font-weight:800}
+.sec-head p{margin:0;color:var(--graphite);max-width:56ch}
+.kicker{display:flex;align-items:center;gap:10px;color:var(--brand);font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
+.kicker svg{flex:none}
+.steps5{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;list-style:none;margin:0;padding:0;counter-reset:s}
+.steps5 li{counter-increment:s;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:20px 18px 18px;position:relative}
+.steps5 li::before{content:counter(s,decimal-leading-zero);font-family:var(--mono);font-size:13px;color:var(--brand);display:inline-grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--brand-soft);margin-bottom:14px;font-weight:500}
+.steps5 b{display:block;font-size:15.5px;margin-bottom:4px}
+.steps5 span{color:var(--graphite);font-size:14px}
+
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch}
+.plan{background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:26px 24px;display:flex;flex-direction:column;position:relative}
+.plan h3{font-family:var(--display);font-size:20px;margin:0 0 4px}
+.plan .for{color:var(--graphite);font-size:14px;margin:0 0 18px;min-height:42px}
+.price{display:flex;align-items:baseline;gap:6px;margin-bottom:18px}
+.price b{font-family:var(--display);font-size:38px;font-weight:800;letter-spacing:-.03em}
+.price span{color:var(--graphite);font-size:14px}
+.plan ul{list-style:none;margin:0 0 24px;padding:0;flex:1}
+.plan li{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:6px 0;font-size:14.5px}
+.plan li::before{content:"";width:16px;height:16px;margin-top:3px;border-radius:50%;background:var(--brand-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%232C9A3F' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.plan li .soon{font-size:11px;font-weight:600;color:#7A5A12;background:var(--gold-soft);border-radius:8px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.plan .btn{justify-content:center}
+.plan.hot{background:linear-gradient(170deg,#24553A,#173322);overflow:hidden;--pm-a:#2B5C40;--pm-b:#1F4630;color:#fff;border-color:transparent;box-shadow:0 26px 50px -28px rgba(5,42,25,.8)}
+.plan.hot .for,.plan.hot .price span{color:#B8D4C3}
+.plan.hot li::before{background-color:rgba(255,255,255,.12);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%23D9AE4E' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.plan.hot .tag{position:absolute!important;top:14px;left:24px;background:var(--gold);color:var(--brand-night);font-size:12px;font-weight:700;padding:3px 10px;border-radius:10px}
+.plan.hot .orn-corner{position:absolute!important;right:12px;top:10px;width:92px;height:92px}
+.plan.hot .pat{position:absolute;inset:0;width:100%;height:100%;opacity:.55;pointer-events:none}
+.plan.hot > *:not(.pat):not(.orn-corner){position:relative}
+.plan.hot .tag{z-index:2}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--brand-night);font-weight:600}
+.btn.gold:hover{background:#e6bd5f}
+.plans-note{color:var(--graphite);font-size:13px;margin-top:16px}
+
+/* ===== футер ===== */
+footer.site{margin-top:80px;background:#1D3A27;color:#C3D6C5;position:relative;overflow:hidden;--pm-a:#28493A;--pm-b:#2F5240}
+footer.site .pat{position:absolute;inset:0;width:100%;height:100%;opacity:.9}
+footer.site .wrap{position:relative}
+footer.site .band{background:#16301F;position:relative}
+footer.site .cols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:32px;padding:44px 0 30px}
+footer.site h4{color:#fff;font-size:14px;margin:0 0 12px;font-weight:600}
+footer.site a,footer.site button.lk{color:#B9CFC1;text-decoration:none;display:block;padding:3px 0;font-size:14px;background:none;border:0;cursor:pointer;text-align:left}
+footer.site a:hover,footer.site button.lk:hover{color:var(--gold)}
+footer.site .brand{color:#fff;margin-bottom:12px}
+footer.site .brand small{color:#9FBBAA}
+footer.site p{margin:0;font-size:14px;max-width:38ch}
+footer.site .legal{border-top:1px solid rgba(255,255,255,.1);padding:18px 0 26px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;font-size:13px;color:#8EAA99}
+
+/* ===== окно входа ===== */
+.modal{position:fixed;inset:0;background:rgba(5,42,25,.55);display:grid;place-items:center;z-index:40;padding:20px}
+.modal .box{width:min(440px,100%);background:var(--sheet);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px -20px rgba(0,0,0,.5);animation:pop .18s ease-out}
+@keyframes pop{from{transform:translateY(10px) scale(.98);opacity:0}}
+.modal .mhead{background:linear-gradient(160deg,#24553A,#173322);color:#fff;padding:22px 26px 0;position:relative}
+.modal .mhead h3{font-family:var(--display);font-size:22px;margin:0 0 4px}
+.modal .mhead p{margin:0 0 16px;color:#B8D4C3;font-size:14px}
+.modal .x{position:absolute;right:14px;top:12px;background:none;border:0;color:#fff;font-size:24px;line-height:1;cursor:pointer;opacity:.7}
+.modal .x:hover{opacity:1}
+.mtabs{display:flex;gap:4px}
+.mtabs button{flex:1;border:0;background:rgba(255,255,255,.08);color:#CFE3D7;padding:10px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:500}
+.mtabs button[aria-selected=true]{background:var(--sheet);color:var(--ink)}
+.modal form{padding:22px 26px 26px}
+.modal label{display:block;font-size:13.5px;font-weight:500;margin:0 0 6px}
+.modal .input{margin-bottom:14px;padding:10px 12px}
+.modal .input:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px var(--brand-soft)}
+.modal .btn{width:100%;justify-content:center;margin-top:6px}
+.modal .swap{font-size:13.5px;color:var(--graphite);text-align:center;margin-top:14px}
+.modal .err{margin:0 0 14px}
+.modal .opt{color:var(--graphite);font-weight:400}
+
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--brand-night);color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;box-shadow:0 14px 34px -10px rgba(0,0,0,.45);z-index:50;max-width:min(560px,92vw);border-left:4px solid var(--gold)}
+
+#how,#pricing{scroll-margin-top:84px}
+
+@media (min-width:1500px){.hero .gl.gold{left:-120px}}
+@media (max-width:980px){
+  .intro,.run,.split,.docview{grid-template-columns:1fr}
+  .figures{grid-template-columns:repeat(3,1fr)}
+  .fig:nth-child(3){border-right:0}.fig:nth-child(-n+3){border-bottom:1px solid var(--rule-2)}
+  .setgrid{grid-template-columns:1fr}
+  .margin{position:static;max-height:none}
+  .steps5{grid-template-columns:1fr 1fr}
+  .plans,footer.site .cols{grid-template-columns:1fr}
+  .nav,.keychip{display:none}
+  .intro h1{font-size:40px}
+  .hero .gl.lime{right:-220px;top:-120px;opacity:.55}
+  .hero .gl.lime2,.hero .gl.gold{display:none}
+}
+</style>
+</head>
+<body>
+<!-- Орнамент «қошқар мүйіз» (бараний рог): общие узоры для полос и медальонов -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="horn-pair" d="M0 0V-40C0-75 45-82 55-55C62-36 35-28 32-45C30-55 42-58 45-50M0-40C0-75-45-82-55-55C-62-36-35-28-32-45C-30-55-42-58-45-50" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="medallion">
+      <use href="#horn-pair"/><use href="#horn-pair" transform="rotate(90)"/><use href="#horn-pair" transform="rotate(180)"/><use href="#horn-pair" transform="rotate(270)"/>
+      <g transform="rotate(45)"><path d="M0-66l9 9-9 9-9-9z M0 66l9-9 9 9-9 9z M66 0l-9 9-9-9 9-9z M-66 0l9 9 9-9-9-9z" fill="none"/></g>
+      <circle r="11" fill="none"/><circle r="94" fill="none" stroke-dasharray="2 9" stroke-linecap="round"/>
+    </g>
+    <g id="band-tile">
+      <path d="M24 18V11C24 4 33 3 35 8C36.5 12 31 13.5 30.5 10C30.2 8 32.5 7.6 33 9.2M24 11C24 4 15 3 13 8C11.5 12 17 13.5 17.5 10C17.8 8 15.5 7.6 15 9.2" fill="none" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M0 9l4 4-4 4-4-4zM48 9l4 4-4 4-4-4z" fill="none" stroke-width="1.4"/>
+    </g>
+    <pattern id="p-band-gold" width="48" height="18" patternUnits="userSpaceOnUse"><use href="#band-tile" stroke="#D9AE4E"/></pattern>
+    <pattern id="p-band-green" width="48" height="18" patternUnits="userSpaceOnUse"><use href="#band-tile" stroke="#2C9A3F" opacity=".55"/></pattern>
+    <linearGradient id="g-lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EAF8C4"/><stop offset=".45" stop-color="#BDE57A"/><stop offset="1" stop-color="#7FBF3C"/></linearGradient>
+  <linearGradient id="g-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFEDA8"/><stop offset=".5" stop-color="#EDBB3E"/><stop offset="1" stop-color="#B98117"/></linearGradient>
+  <filter id="gloss" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="b"/>
+    <feSpecularLighting in="b" surfaceScale="7" specularConstant="1.15" specularExponent="24" lighting-color="#fff" result="s"><fePointLight x="-80" y="-140" z="140"/></feSpecularLighting>
+    <feComposite in="s" in2="SourceAlpha" operator="in" result="si"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="b2"/>
+    <feOffset in="b2" dx="-2" dy="-3" result="o2"/>
+    <feComposite in="SourceAlpha" in2="o2" operator="out" result="rim"/>
+    <feFlood flood-color="#3E7A12" flood-opacity=".55"/><feComposite in2="rim" operator="in" result="rimc"/>
+    <feMerge result="m"><feMergeNode in="SourceGraphic"/><feMergeNode in="rimc"/></feMerge>
+    <feComposite in="m" in2="si" operator="arithmetic" k2="1" k3="1"/>
+    <feComposite in2="SourceAlpha" operator="in" result="lit"/>
+    <feDropShadow in="lit" dx="6" dy="14" stdDeviation="10" flood-color="#5B6B1A" flood-opacity=".25"/>
+  </filter>
+  <!-- одна «рогатая» половина: стебель, вилочка-навершие, два рога-завитка -->
+  <g id="half">
+    <path d="M0 -10V-56" stroke-width="18" stroke-linecap="round" fill="none"/>
+    <path d="M0-50C-2-68-14-80-32-92C-12-93 -2-85 0-74C2-85 12-93 32-92C14-80 2-68 0-50Z" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M-1-30C16-66 76-78 88-42C97-12 66 2 52-14C40-30 56-48 72-40C80-35 78-25 70-24" stroke-width="15" stroke-linecap="round" fill="none"/>
+    <path d="M1-30C-16-66-76-78-88-42C-97-12-66 2-52-14C-40-30-56-48-72-40C-80-35-78-25-70-24" stroke-width="15" stroke-linecap="round" fill="none"/>
+  </g>
+  <g id="arm4">
+    <path d="M0-20V-60" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <path d="M0-56C-1-66-8-74-18-80C-7-81-1-76 0-70C1-76 7-81 18-80C8-74 1-66 0-56Z" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M0-34C8-52 34-56 40-40C45-28 32-20 26-28C22-34 29-40 33-35" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <path d="M0-34C-8-52-34-56-40-40C-45-28-32-20-26-28C-22-34-29-40-33-35" stroke-width="8" stroke-linecap="round" fill="none"/>
+  </g>
+  <mask id="hole"><rect x="-120" y="-120" width="240" height="240" fill="#fff"/><path d="M0-13L11 0 0 13-11 0Z" fill="#000"/></mask>
+  <g id="orn">
+    <g mask="url(#hole)"><use href="#half"/><use href="#half" transform="rotate(180)"/><circle r="26"/></g>
+  </g>
+  <g id="medal4">
+    <g mask="url(#hole)"><use href="#arm4"/><use href="#arm4" transform="rotate(90)"/><use href="#arm4" transform="rotate(180)"/><use href="#arm4" transform="rotate(270)"/><circle r="24"/></g>
+  </g>
+
+    <pattern id="p-medal-hero" width="150" height="150" patternUnits="userSpaceOnUse"><use href="#medal4" transform="translate(37.5 37.5) scale(0.4)" fill="#E6EDC4" stroke="#E6EDC4"/><use href="#medal4" transform="translate(112.5 112.5) scale(0.4)" fill="#F0E0B2" stroke="#F0E0B2"/></pattern>
+    <pattern id="p-medal-dark" width="150" height="150" patternUnits="userSpaceOnUse"><use href="#medal4" transform="translate(37.5 37.5) scale(0.4)" fill="#22412E" stroke="#22412E"/><use href="#medal4" transform="translate(112.5 112.5) scale(0.4)" fill="#27493A" stroke="#27493A"/></pattern>
+    <pattern id="p-medal-card" width="120" height="120" patternUnits="userSpaceOnUse"><use href="#medal4" transform="translate(30.0 30.0) scale(0.32)" fill="#2C5E41" stroke="#2C5E41"/><use href="#medal4" transform="translate(90.0 90.0) scale(0.32)" fill="#1C4430" stroke="#1C4430"/></pattern>
+    
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" data-act="home" href="#" aria-label="AiqynDoc — на главную">
+      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#2C9A3F"/><path d="M16 26V17C16 10 24 9 25 14C26 18 21 19 20.5 16C20.2 14.3 22 14 22.5 15.3M16 17C16 10 8 9 7 14C6 18 11 19 11.5 16C11.8 14.3 10 14 9.5 15.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="6.5" r="1.8" fill="#D9AE4E"/></svg>
+      <span><span class="wm">Aiqyn<i>Doc</i></span><small>ревью требований до разработки</small></span>
+    </a>
+    <nav class="nav" aria-label="Разделы">
+      <a href="#how" data-act="anchor">Как работает</a>
+      <a href="#pricing" data-act="anchor">Тарифы</a>
+    </nav>
+    <div class="spacer"></div>
+    <span class="keychip" id="keychip"><span class="dot off"></span>проверяю настройки…</span>
+    <div class="authbox" id="authbox">
+      <button class="btn ghost sm" data-auth="signin">Войти</button>
+      <button class="btn pencil sm" data-auth="signup">Регистрация</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ЗАГРУЗКА / ЛЕНДИНГ -->
+  <section id="s-upload">
+    <div class="hero">
+      <svg class="pat" aria-hidden="true"><rect width="100%" height="100%" fill="url(#p-medal-hero)"/></svg>
+      <svg class="gl lime" viewBox="-115 -115 230 230" aria-hidden="true"><g filter="url(#gloss)"><use href="#orn" fill="url(#g-lime)" stroke="url(#g-lime)"/></g></svg>
+      <svg class="gl gold" viewBox="-115 -115 230 230" aria-hidden="true"><g filter="url(#gloss)"><use href="#orn" fill="url(#g-gold)" stroke="url(#g-gold)"/></g></svg>
+      <svg class="gl lime2" viewBox="-115 -115 230 230" aria-hidden="true"><g filter="url(#gloss)"><use href="#medal4" fill="url(#g-gold)" stroke="url(#g-gold)"/></g></svg>
+      <div class="wrap">
+        <div class="intro">
+          <div>
+            <div class="eyebrow">
+              <svg width="18" height="14" viewBox="-60 -85 120 90" aria-hidden="true"><use href="#horn-pair" stroke="currentColor" stroke-width="10"/></svg>
+              Айқын — значит ясный · ИИ-агент для FinTech
+            </div>
+            <h1>Ясные требования — <em>чистый</em> релиз</h1>
+            <p class="lede">AiqynDoc читает документ с требованиями, проверяет каждое требование и весь набор по критериям ISO 29148 и показывает, где формулировка двусмысленна, непроверяема, противоречива или неполна. До того как по ней начнут писать код.</p>
+            <div class="kpis">
+              <div class="kpi"><b>9</b><span>критериев для каждого требования</span></div>
+              <div class="kpi"><b>8</b><span>критериев для набора целиком</span></div>
+              <div class="kpi"><b>100%</b><span>цитат сверено с документом</span></div>
+            </div>
+          </div>
+
+          <div class="sheet">
+            <p class="cardtitle">Проверить документ</p>
+            <div class="drop" id="drop" tabindex="0" role="button" aria-label="Выбрать файл с требованиями">
+              <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="4" width="24" height="32" rx="3" fill="#fff" stroke="#2C9A3F" stroke-width="1.6"/><path d="M13 13h14M13 18h14M13 23h9" stroke="#C3E3A9" stroke-width="1.6" stroke-linecap="round"/><path d="M24 28l3-3 3 3M27 25v8" stroke="#2C9A3F" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>
+              <h3>Перетащите документ сюда</h3>
+              <p>или нажмите, чтобы выбрать файл: .md, .txt, .pdf, .docx</p>
+              <div class="file" id="fname" hidden></div>
+              <input type="file" id="file" accept=".md,.markdown,.txt,.pdf,.docx" hidden>
+            </div>
+
+            <div class="field">
+              <label class="t">Как проверять</label>
+              <div class="seg" role="group" aria-label="Режим проверки">
+                <button type="button" id="m-ai" aria-pressed="true">ИИ и правила</button>
+                <button type="button" id="m-rules" aria-pressed="false">Только правила</button>
+              </div>
+              <div class="hint" id="mode-hint">Полная проверка: 1–3 минуты.</div>
+            </div>
+
+            <div class="field" id="model-field">
+              <label class="t" for="model">Модель</label>
+              <input class="input" id="model" placeholder="из файла .env">
+              <div class="hint">Оставьте пустым, чтобы взять модель из .env.</div>
+            </div>
+
+            <div class="actions">
+              <button class="btn pencil" id="go" disabled>Проверить документ</button>
+              <button class="linkbtn" id="sample" hidden>Проверить docs/requirements.md</button>
+              <button class="linkbtn" id="latest" hidden>Открыть последний отчёт</button>
+            </div>
+            <div class="err" id="up-err" hidden></div>
+          </div>
+        </div>
+      </div>
+      <svg class="band" aria-hidden="true"><rect width="100%" height="100%" fill="url(#p-band-gold)"/></svg>
+    </div>
+
+    <div class="wrap">
+      <section class="sec-block" id="how">
+        <div class="sec-head">
+          <div>
+            <div class="kicker"><svg width="18" height="14" viewBox="-60 -85 120 90" aria-hidden="true"><use href="#horn-pair" stroke="currentColor" stroke-width="10"/></svg>Как работает</div>
+            <h2>Пять шагов от документа до отчёта</h2>
+          </div>
+          <p>Нарезку и формальные правила делает код, смысловые дефекты ищет ИИ, а каждую цитату ИИ агент сверяет с исходным текстом.</p>
+        </div>
+        <ol class="steps5">
+          <li><b>Чтение</b><span>Markdown, PDF или Word приводятся к единой разметке.</span></li>
+          <li><b>Нарезка</b><span>Каждый пункт, абзац и строка таблицы получает номер и ссылку на строку документа.</span></li>
+          <li><b>Правила</b><span>Прочерки, TBD, расплывчатые слова, смешанные единицы, пустые разделы.</span></li>
+          <li><b>ИИ-ревью</b><span>9 критериев для каждого требования, затем противоречия и пропуски во всём наборе.</span></li>
+          <li><b>Проверка цитат</b><span>Замечание остаётся, только если его цитата действительно есть в документе.</span></li>
+        </ol>
+      </section>
+
+      <section class="sec-block" id="pricing">
+        <div class="sec-head">
+          <div>
+            <div class="kicker"><svg width="18" height="14" viewBox="-60 -85 120 90" aria-hidden="true"><use href="#horn-pair" stroke="currentColor" stroke-width="10"/></svg>Тарифы</div>
+            <h2>Начните бесплатно, растите с командой</h2>
+          </div>
+          <p>Базовая проверка бесплатна. Для команд аналитиков и банков — Business с расширенными функциями.</p>
+        </div>
+        <div class="plans">
+          <article class="plan">
+            <h3>Старт</h3>
+            <p class="for">Для студентов, фрилансеров и пробы на своих документах</p>
+            <div class="price"><b>0 ₸</b><span>навсегда</span></div>
+            <ul>
+              <li><span>Правила и ИИ-проверка по 9 + 8 критериям</span></li>
+              <li><span>До 5 документов в месяц</span></li>
+              <li><span>.md, .txt, .pdf, .docx на входе</span></li>
+              <li><span>Отчёт .md и данные .json</span></li>
+            </ul>
+            <button class="btn ghost" data-plan="free">Начать бесплатно</button>
+          </article>
+
+          <article class="plan hot">
+            <span class="tag">Для B2B</span>
+            <svg class="pat" aria-hidden="true"><rect width="100%" height="100%" fill="url(#p-medal-card)"/></svg>
+            <svg class="orn-corner" viewBox="-115 -115 230 230" aria-hidden="true"><g filter="url(#gloss)"><use href="#medal4" fill="url(#g-gold)" stroke="url(#g-gold)"/></g></svg>
+            <h3 style="margin-top:22px">Business</h3>
+            <p class="for">Для команд аналитиков, разработки и QA в банках и финтехе</p>
+            <div class="price"><b>1 600 ₸</b><span>в месяц за пользователя</span></div>
+            <ul>
+              <li><span>Безлимит документов и повторных прогонов</span></li>
+              <li><span>Командное пространство и общие отчёты</span></li>
+              <li><span>История проверок и сравнение версий документа<span class="soon">скоро</span></span></li>
+              <li><span>Свои чек-листы: внутренние стандарты банка и требования регулятора<span class="soon">скоро</span></span></li>
+              <li><span>API и интеграция с Jira и Confluence<span class="soon">скоро</span></span></li>
+              <li><span>Приоритетная поддержка</span></li>
+            </ul>
+            <button class="btn gold" data-plan="business">Подключить Business</button>
+          </article>
+
+          <article class="plan">
+            <h3>Enterprise</h3>
+            <p class="for">Для банков, которым нельзя отправлять документы во внешнее облако</p>
+            <div class="price"><b>По запросу</b></div>
+            <ul>
+              <li><span>Развёртывание в контуре банка</span></li>
+              <li><span>Локальная модель через Ollama, без выхода в интернет</span></li>
+              <li><span>SSO и роли доступа<span class="soon">скоро</span></span></li>
+              <li><span>SLA и сопровождение пилота</span></li>
+            </ul>
+            <button class="btn ghost" data-plan="enterprise">Обсудить пилот</button>
+          </article>
+        </div>
+        <p class="plans-note">Цены указаны в тенге. Сейчас сайт работает в демо-режиме: подключение тарифа не списывает деньги.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ПРОГРЕСС -->
+  <section id="s-run" class="wrap" hidden>
+    <div class="run">
+      <div>
+        <h2>Проверяю документ</h2>
+        <p class="sub" id="run-file"></p>
+        <ol class="steps" id="steps">
+          <li data-k="read">Чтение документа</li>
+          <li data-k="split">Нарезка на требования<small id="split-n"></small></li>
+          <li data-k="rules">Проверка правилами<small id="rules-n"></small></li>
+          <li data-k="req">ИИ: каждое требование<small id="req-n"></small><div class="bar"><i id="req-bar"></i></div></li>
+          <li data-k="set">ИИ: набор целиком<small id="set-n"></small></li>
+          <li data-k="done">Проверка цитат и отчёт</li>
+        </ol>
+        <div class="timer" id="timer">0:00</div>
+      </div>
+      <div>
+        <div class="console" id="console" aria-live="polite"></div>
+        <div class="err" id="run-err" hidden></div>
+        <div class="actions" id="run-back" hidden><button class="btn ghost" data-act="new">Вернуться к загрузке</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- РЕЗУЛЬТАТ -->
+  <section id="s-res" class="wrap" hidden>
+    <div class="res-head">
+      <div>
+        <h2 id="r-title"></h2>
+        <div class="meta" id="r-meta"></div>
+      </div>
+      <div class="btns">
+        <a class="btn ghost" id="dl-md" download>Скачать отчёт .md</a>
+        <a class="btn ghost" id="dl-json" download>Данные .json</a>
+        <button class="btn" data-act="new">Новая проверка</button>
+      </div>
+    </div>
+
+    <div class="verdict" id="verdict"><div class="mark" id="v-mark"></div><p id="v-text"></p></div>
+    <div class="figures" id="figures"></div>
+
+    <div class="split">
+      <div class="panel"><h3>Что исправить в первую очередь</h3><ol class="fixlist" id="fixlist"></ol></div>
+      <div class="panel"><h3>Нарушения по критериям</h3><div class="crits" id="crits"></div></div>
+    </div>
+
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-tab="issues" aria-selected="true">Замечания<span class="c" id="t-issues"></span></button>
+      <button role="tab" data-tab="doc" aria-selected="false">Документ с пометками</button>
+      <button role="tab" data-tab="matrix" aria-selected="false">Матрица требований</button>
+      <button role="tab" data-tab="set" aria-selected="false">Набор целиком</button>
+      <button role="tab" data-tab="passport" aria-selected="false">Паспорт прогона</button>
+    </div>
+
+    <div data-pane="issues">
+      <div class="filters">
+        <button class="chip" data-sev="critical" aria-pressed="true"><span class="sw" style="background:var(--crit)"></span>Критично</button>
+        <button class="chip" data-sev="major" aria-pressed="true"><span class="sw" style="background:var(--major)"></span>Существенно</button>
+        <button class="chip" data-sev="minor" aria-pressed="true"><span class="sw" style="background:#C9C66A"></span>Незначительно</button>
+        <select id="f-scope" aria-label="Уровень"><option value="">Требования и набор</option><option value="requirement">Только требования</option><option value="set">Только набор</option></select>
+        <select id="f-crit" aria-label="Критерий"><option value="">Все критерии</option></select>
+        <input id="f-q" type="search" placeholder="Поиск по тексту, R-014, Ф-2…" aria-label="Поиск">
+        <span class="count" id="f-count"></span>
+      </div>
+      <div id="issue-list"></div>
+    </div>
+
+    <div data-pane="doc" hidden>
+      <div class="docview">
+        <div class="paper" id="paper"></div>
+        <aside class="margin" id="margin"><div class="lead">Подсвеченные строки содержат замечания. Нажмите на строку, и пометки появятся здесь.</div></aside>
+      </div>
+    </div>
+
+    <div data-pane="matrix" hidden>
+      <div class="legend">
+        <span><i class="cell ok"></i>соответствует</span><span><i class="cell critical"></i>критично</span>
+        <span><i class="cell major"></i>существенно</span><span><i class="cell minor"></i>незначительно</span><span><i class="cell na"></i>не оценивалось</span>
+      </div>
+      <div style="overflow:auto"><table class="matrix" id="matrix"></table></div>
+    </div>
+
+    <div data-pane="set" hidden>
+      <div class="overall" id="overall" hidden></div>
+      <div class="setgrid" id="setgrid"></div>
+    </div>
+
+    <div data-pane="passport" hidden>
+      <table class="pass" id="pass"></table>
+      <p class="hint" style="max-width:80ch;margin-top:16px">Нарезку на требования делает код, поэтому идентификаторы стабильны. Цитаты из ответов модели сверяются с исходным текстом: замечания без подтверждённой цитаты в отчёт не попадают.</p>
+    </div>
+  </section>
+
+  <div class="drawer" id="drawer" hidden><div class="in" role="dialog" aria-modal="true" aria-labelledby="d-title" id="d-in"></div></div>
+</main>
+
+<footer class="site" id="footer">
+  <svg class="pat" aria-hidden="true"><rect width="100%" height="100%" fill="url(#p-medal-dark)"/></svg>
+  <svg class="band thin" aria-hidden="true"><rect width="100%" height="100%" fill="url(#p-band-gold)"/></svg>
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <a class="brand" data-act="home" href="#">
+          <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#13995A"/><path d="M16 26V17C16 10 24 9 25 14C26 18 21 19 20.5 16C20.2 14.3 22 14 22.5 15.3M16 17C16 10 8 9 7 14C6 18 11 19 11.5 16C11.8 14.3 10 14 9.5 15.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="6.5" r="1.8" fill="#D9AE4E"/></svg>
+          <span><span class="wm">Aiqyn<i style="color:var(--gold)">Doc</i></span><small>ревью требований до разработки</small></span>
+        </a>
+        <p>«Айқын» по-казахски — ясный, чёткий. Мы помогаем командам находить дефекты в требованиях, пока их исправление стоит дешевле всего.</p>
+      </div>
+      <div>
+        <h4>Продукт</h4>
+        <a href="#how" data-act="anchor">Как работает</a>
+        <a href="#pricing" data-act="anchor">Тарифы</a>
+        <button class="lk" data-act="new">Новая проверка</button>
+      </div>
+      <div>
+        <h4>Аккаунт</h4>
+        <button class="lk" data-auth="signin">Войти</button>
+        <button class="lk" data-auth="signup">Регистрация</button>
+        <button class="lk" data-plan="business">Подключить Business</button>
+      </div>
+      <div>
+        <h4>Проект</h4>
+        <p>BCC-HUB × MNU FinTech Hackathon 2026</p>
+        <p style="margin-top:6px">Астана, Казахстан</p>
+      </div>
+    </div>
+    <div class="legal">
+      <span>© 2026 AiqynDoc. Критерии качества: ISO 29148:2018, п. 5.2.5 и 5.2.6.</span>
+      <span>Документы обрабатываются на вашем сервере и в выбранной модели ИИ.</span>
+    </div>
+  </div>
+</footer>
+
+<!-- ВХОД / РЕГИСТРАЦИЯ -->
+<div class="modal" id="auth" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="a-title">
+    <div class="mhead">
+      <button class="x" data-close-auth aria-label="Закрыть">×</button>
+      <h3 id="a-title">Добро пожаловать в AiqynDoc</h3>
+      <p id="a-sub">Войдите, чтобы управлять тарифом и проверками.</p>
+      <div class="mtabs" role="tablist">
+        <button role="tab" data-mode="signin" aria-selected="true">Вход</button>
+        <button role="tab" data-mode="signup" aria-selected="false">Регистрация</button>
+      </div>
+    </div>
+    <form id="a-form" novalidate>
+      <div class="err" id="a-err" hidden></div>
+      <div data-only="signup">
+        <label for="a-name">Имя</label>
+        <input class="input" id="a-name" autocomplete="name" placeholder="Айгерим Серикова">
+        <label for="a-company">Компания <span class="opt">(необязательно)</span></label>
+        <input class="input" id="a-company" autocomplete="organization" placeholder="Банк, финтех или вуз">
+      </div>
+      <label for="a-email">Почта</label>
+      <input class="input" id="a-email" type="email" autocomplete="email" placeholder="you@company.kz">
+      <label for="a-pass">Пароль</label>
+      <input class="input" id="a-pass" type="password" autocomplete="current-password" placeholder="не короче 8 символов">
+      <button class="btn pencil" id="a-submit" type="submit">Войти</button>
+      <div class="swap" id="a-swap"></div>
+    </form>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SEV = {critical:"Критично", major:"Существенно", minor:"Незначительно"};
+const SEV_ORDER = {critical:0, major:1, minor:2};
+const ST = {ok:"соответствует", partial:"частично", violation:"нарушено"};
+let cfg = {}, mode = "ai", file = null, data = null, jobId = null, poll = null, t0 = 0, tick = null;
+const sel = {sev:new Set(["critical","major","minor"]), scope:"", crit:"", q:""};
+
+function show(id){ ["s-upload","s-run","s-res"].forEach(s => $("#"+s).hidden = s !== id); window.scrollTo(0,0); }
+
+/* ---------- настройки ---------- */
+async function loadConfig(){
+  try{ cfg = await (await fetch("/api/config")).json(); }catch{ cfg = {}; }
+  const chip = $("#keychip");
+  if(cfg.has_key){ chip.innerHTML = `<span class="dot"></span>ИИ подключён: ${esc(cfg.provider)}${cfg.model ? " / " + esc(cfg.model) : ""}`; $("#model").placeholder = cfg.model || "из файла .env"; }
+  else { chip.innerHTML = `<span class="dot off"></span>Ключ ИИ не найден в .env`; setMode("rules"); }
+  $("#sample").hidden = !cfg.sample; $("#latest").hidden = !cfg.latest;
+}
+function setMode(m){
+  mode = m;
+  $("#m-ai").setAttribute("aria-pressed", m === "ai"); $("#m-rules").setAttribute("aria-pressed", m === "rules");
+  $("#model-field").hidden = m !== "ai";
+  $("#mode-hint").textContent = m === "ai" ? "Полная проверка: 1–3 минуты." :
+    "Без ИИ: только формальные правила, несколько секунд. Противоречия и пропуски по смыслу не проверяются.";
+}
+$("#m-ai").onclick = () => { if(!cfg.has_key){ upErr("Ключ ИИ не найден. Добавьте GEMINI_API_KEY в файл .env и перезапустите сайт."); return; } setMode("ai"); };
+$("#m-rules").onclick = () => setMode("rules");
+
+/* ---------- выбор файла ---------- */
+const drop = $("#drop"), input = $("#file");
+drop.onclick = () => input.click();
+drop.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); input.click(); } };
+input.onchange = () => pick(input.files[0]);
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => pick(e.dataTransfer.files[0]));
+function pick(f){
+  if(!f) return;
+  file = f; $("#fname").hidden = false; $("#fname").textContent = `${f.name} (${(f.size/1024).toFixed(1)} КБ)`;
+  $("#go").disabled = false; $("#up-err").hidden = true;
+}
+function upErr(msg){ const e = $("#up-err"); e.textContent = msg; e.hidden = false; }
+
+/* ---------- запуск ---------- */
+async function start(sample){
+  const headers = {"X-Offline": mode === "rules" ? "1" : "0", "X-Model": encodeURIComponent($("#model").value.trim())};
+  let body = null, name;
+  if(sample){ headers["X-Sample"] = "1"; name = "docs/requirements.md"; }
+  else { headers["X-Filename"] = encodeURIComponent(file.name); body = await file.arrayBuffer(); name = file.name; }
+  const r = await fetch("/api/run", {method:"POST", headers, body});
+  const j = await r.json();
+  if(!r.ok){ upErr(j.error || "Не удалось запустить проверку"); return; }
+  jobId = j.job_id; resetRun(name); show("s-run");
+  poll = setInterval(pollJob, 700);
+}
+$("#go").onclick = () => file && start(false);
+$("#sample").onclick = () => start(true);
+$("#latest").onclick = async () => {
+  const r = await fetch("/api/latest"); const j = await r.json();
+  if(!r.ok){ upErr(j.error); return; }
+  render(j, "/download/latest");
+};
+
+function resetRun(name){
+  $("#run-file").textContent = name; $("#console").innerHTML = ""; $("#run-err").hidden = true; $("#run-back").hidden = true;
+  $$("#steps li").forEach(li => li.className = ""); ["split-n","rules-n","req-n","set-n"].forEach(i => $("#"+i).textContent = "");
+  $("#req-bar").style.width = "0"; step("read");
+  t0 = Date.now(); clearInterval(tick);
+  tick = setInterval(() => { const s = Math.floor((Date.now()-t0)/1000); $("#timer").textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; }, 500);
+}
+const ORDER = ["read","split","rules","req","set","done"];
+function step(k, skip = []){
+  const idx = ORDER.indexOf(k);
+  $$("#steps li").forEach((li, i) => {
+    li.className = skip.includes(li.dataset.k) ? "skip" : i < idx ? "done" : i === idx ? "active" : "";
+  });
+}
+let shown = 0;
+async function pollJob(){
+  let j; try{ j = await (await fetch("/api/job/" + jobId)).json(); }catch{ return; }
+  const con = $("#console");
+  if(j.logs.length < shown) shown = 0;
+  for(const line of j.logs.slice(shown)){
+    const cls = /ошибка|Ошибка/.test(line) ? "e" : /повтор|HTTP 429|HTTP 503/.test(line) ? "w" : /Готово|подтверждено/.test(line) ? "g" : "";
+    con.insertAdjacentHTML("beforeend", `<div class="${cls}">${esc(line)}</div>`);
+  }
+  shown = j.logs.length; con.scrollTop = con.scrollHeight;
+  const all = j.logs.join("\n"), skip = j.offline ? ["req","set"] : [];
+  let m;
+  if((m = all.match(/(\d+) фрагментов, (\d+) к проверке/))) $("#split-n").textContent = `${m[1]} фрагментов, ${m[2]} к проверке`;
+  if((m = all.match(/Правила: (\d+)/))) $("#rules-n").textContent = `${m[1]} замечаний`;
+  if(j.progress){ $("#req-n").textContent = `пачка ${j.progress.done + 1} из ${j.progress.total}`; $("#req-bar").style.width = (100 * j.progress.done / j.progress.total) + "%"; }
+  if(/Готово/.test(all)) step("done", skip);
+  else if(/проверка набора/.test(all)){ step("set", skip); $("#req-bar").style.width = "100%"; }
+  else if(/пачка/.test(all) || /Модель:/.test(all)) step("req", skip);
+  else if(/Правила:/.test(all)) step(j.offline ? "done" : "req", skip);
+  else if(/фрагментов/.test(all)) step("rules");
+  if(j.status === "done"){ clearInterval(poll); clearInterval(tick); setTimeout(() => render(j.result, "/download/" + jobId), 500); }
+  if(j.status === "error"){
+    clearInterval(poll); clearInterval(tick);
+    $("#run-err").textContent = j.error; $("#run-err").hidden = false; $("#run-back").hidden = false;
+  }
+}
+document.addEventListener("click", e => { if(e.target.closest('[data-act="new"]')){ const m = $("#umenu"); if(m) m.hidden = true; show("s-upload"); loadConfig(); } });
+
+/* ---------- результат ---------- */
+let critName = {}, unitById = {}, lineIssues = {};
+function render(d, dl){
+  data = d; show("s-res");
+  d.issues.sort((a,b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity] || (a.scope === b.scope ? 0 : a.scope === "set" ? -1 : 1) || a.code.localeCompare(b.code));
+  critName = {requirement:{}, set:{}};
+  d.criteria.requirement.forEach(c => critName.requirement[c.key] = c);
+  d.criteria.set.forEach(c => critName.set[c.key] = c);
+  unitById = Object.fromEntries(d.units.map(u => [u.id, u]));
+  lineIssues = {};
+  d.issues.forEach(i => (i.lines || []).forEach(l => (lineIssues[l] ||= []).push(i)));
+  const s = d.summary, p = d.passport;
+
+  $("#r-title").textContent = d.document.title;
+  $("#r-meta").textContent = `${p["Файл"].split(" (")[0]}, ${p["Дата прогона"]}. Модель: ${p["Модель"]}`;
+  $("#dl-md").href = dl + ".md"; $("#dl-json").href = dl + ".json";
+
+  const v = $("#verdict"); v.className = "verdict " + s.verdict_level;
+  $("#v-mark").textContent = {block:"!", warn:"?", ok:"✓"}[s.verdict_level];
+  const head = {block:"Начинать разработку по этому документу нельзя", warn:"Начинать можно после уточнений", ok:"Документ готов к разработке"}[s.verdict_level];
+  const body = {block:`Найдено критичных дефектов: ${s.critical}. При текущих формулировках разработчики и тестировщики поймут требования по-разному.`,
+    warn:`Существенных замечаний: ${s.major}. Без уточнений высок риск доработок.`, ok:"Критичных и существенных дефектов не найдено."}[s.verdict_level]
+    + (d.offline ? " Проверка шла только по правилам, без ИИ: противоречия по смыслу не искались." : "");
+  $("#v-text").innerHTML = `<b>${head}</b>${esc(body)}`;
+
+  const figs = [
+    [s.checked, `фрагментов проверено из ${s.units}`, ""],
+    [s.with_issues, "требований с замечаниями", ""],
+    [s.critical, "критичных", "crit"], [s.major, "существенных", "major"], [s.minor, "незначительных", "minor"],
+    d.offline ? [s.set_issues, "замечаний к набору", ""] : [s.dropped, "выдумок ИИ отброшено", ""],
+  ];
+  $("#figures").innerHTML = figs.map(([n,l,c]) => `<div class="fig ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
+
+  $("#fixlist").innerHTML = s.fix_first.map(f => `<li><div>${esc(f.text)}<div class="w">${esc(f.code)}, ${esc(f.where)}, ${esc(f.criterion)}</div></div></li>`).join("") || "<li><div>Исправлять нечего.</div></li>";
+
+  const cnt = {};
+  d.issues.forEach(i => { const n = (critName[i.scope][i.criterion] || {name:i.criterion}).name.replace(/\s*\(.*\)$/, ""); cnt[n] = (cnt[n]||0) + 1; });
+  const rows = Object.entries(cnt).sort((a,b) => b[1]-a[1]), max = rows[0]?.[1] || 1;
+  $("#crits").innerHTML = rows.map(([n,c]) => `<div class="row"><span>${esc(n)}</span><span class="track"><i style="width:${100*c/max}%"></i></span><span class="n">${c}</span></div>`).join("") || "<p>Нарушений нет.</p>";
+
+  $("#t-issues").textContent = d.issues.length;
+  const opts = [...new Set(d.issues.map(i => i.scope + ":" + i.criterion))];
+  $("#f-crit").innerHTML = `<option value="">Все критерии</option>` + opts.map(o => { const [sc,k] = o.split(":"); return `<option value="${o}">${esc((critName[sc][k]||{name:k}).name)}${sc === "set" ? " (набор)" : ""}</option>`; }).join("");
+  renderIssues(); renderDoc(); renderMatrix(); renderSet(); renderPassport();
+  tab("issues");
+}
+
+function issueCard(i){
+  const c = critName[i.scope][i.criterion] || {name:i.criterion};
+  const refs = (i.unit_ids || []).map(u => `<button class="ref" data-unit="${u}" title="${esc(unitById[u]?.src_id || "")}">${u}</button>`).join("");
+  const quotes = (i.quotes || []).map((q, k) => `<blockquote class="q">${i.lines?.[k] ? `<span class="ln" data-line="${i.lines[k]}">стр. ${i.lines[k]}</span>` : ""}${esc(q)}</blockquote>`).join("");
+  return `<article class="issue ${i.severity}">
+    <div class="h"><span class="code">${esc(i.code)}</span><span class="crit">${esc(c.name)}</span>
+      <span class="sev ${i.severity}">${SEV[i.severity]}</span>
+      <span class="src">${i.source.startsWith("rule") ? "найдено правилом" : "найдено ИИ, цитата подтверждена"}${i.scope === "set" ? ", весь набор" : ""}</span>
+      <span class="refs">${refs}</span></div>
+    ${quotes}<p>${esc(i.problem)}</p>${i.fix ? `<div class="fix"><b>Как исправить.</b> ${esc(i.fix)}</div>` : ""}</article>`;
+}
+function renderIssues(){
+  const q = sel.q.toLowerCase();
+  const list = data.issues.filter(i => sel.sev.has(i.severity) && (!sel.scope || i.scope === sel.scope)
+    && (!sel.crit || sel.crit === i.scope + ":" + i.criterion)
+    && (!q || [i.code, i.problem, i.fix, ...(i.quotes||[]), ...(i.unit_ids||[]), ...(i.unit_ids||[]).map(u => unitById[u]?.src_id)].join(" ").toLowerCase().includes(q)));
+  $("#f-count").textContent = `Показано ${list.length} из ${data.issues.length}`;
+  $("#issue-list").innerHTML = list.map(issueCard).join("") || `<div class="empty">По выбранным фильтрам замечаний нет.</div>`;
+}
+$$(".chip[data-sev]").forEach(c => c.onclick = () => {
+  const k = c.dataset.sev; sel.sev.has(k) ? sel.sev.delete(k) : sel.sev.add(k);
+  c.setAttribute("aria-pressed", sel.sev.has(k)); renderIssues();
+});
+$("#f-scope").onchange = e => { sel.scope = e.target.value; renderIssues(); };
+$("#f-crit").onchange = e => { sel.crit = e.target.value; renderIssues(); };
+$("#f-q").oninput = e => { sel.q = e.target.value.trim(); renderIssues(); };
+
+function worst(list){ return list.reduce((a, i) => SEV_ORDER[i.severity] < SEV_ORDER[a] ? i.severity : a, "minor"); }
+function renderDoc(){
+  $("#paper").innerHTML = data.document.lines.map((t, k) => {
+    const n = k + 1, iss = lineIssues[n];
+    let text = esc(t);
+    if(iss){
+      for(const i of iss) for(const q of i.quotes || []){
+        const qe = esc(q.trim()); if(qe.length > 3 && text.includes(qe)){ text = text.replace(qe, `<mark>${qe}</mark>`); break; }
+      }
+    }
+    return `<div class="ln-row ${iss ? "has " + worst(iss) : ""}" id="L${n}" data-n="${n}"${iss ? ' tabindex="0"' : ""}><span class="no">${n}</span><span class="mk"></span><span class="tx">${text || " "}</span></div>`;
+  }).join("");
+}
+function selectLine(n){
+  $$(".ln-row.sel").forEach(r => r.classList.remove("sel"));
+  const row = $("#L" + n); if(!row) return;
+  row.classList.add("sel");
+  const iss = lineIssues[n] || [];
+  $("#margin").innerHTML = iss.length ? `<p class="hint" style="margin:0 0 12px">Строка ${n}: ${iss.length} ${iss.length === 1 ? "замечание" : "замечания"}</p>` +
+    iss.map(i => { const c = critName[i.scope][i.criterion] || {name:i.criterion};
+      return `<div class="note" style="border-left-color:var(--${i.severity === "critical" ? "crit" : i.severity})"><h4>${esc(i.code)}. ${esc(c.name)}</h4><span class="sev ${i.severity}">${SEV[i.severity]}</span><p style="margin-top:6px">${esc(i.problem)}</p>${i.fix ? `<div class="fx">${esc(i.fix)}</div>` : ""}</div>`; }).join("")
+    : `<div class="lead">На строке ${n} замечаний нет.</div>`;
+}
+$("#paper").addEventListener("click", e => { const r = e.target.closest(".ln-row.has"); if(r) selectLine(+r.dataset.n); });
+$("#paper").addEventListener("keydown", e => { const r = e.target.closest(".ln-row.has"); if(r && e.key === "Enter") selectLine(+r.dataset.n); });
+function gotoLine(n){ tab("doc"); selectLine(n); $("#L" + n)?.scrollIntoView({block:"center"}); }
+
+function renderMatrix(){
+  const crit = data.criteria.requirement, units = data.units.filter(u => u.checkable);
+  const by = {}; data.issues.filter(i => i.scope === "requirement").forEach(i => i.unit_ids.forEach(u => (by[u] ||= []).push(i)));
+  $("#matrix").innerHTML = `<thead><tr><th>ID</th><th>В документе</th><th>Фрагмент</th>${crit.map(c => `<th class="cc" title="${esc(c.name)}: ${esc(c.desc)}">${esc(c.short)}</th>`).join("")}</tr></thead><tbody>` +
+    units.map(u => `<tr data-unit="${u.id}"><td class="id">${u.id}</td><td class="src2" title="${esc(u.src_id)}">${esc(u.src_id)}</td><td class="tx" title="${esc(u.text)}">${esc(u.summary || u.text)}</td>` +
+      crit.map(c => { const hit = (by[u.id] || []).filter(i => i.criterion === c.key);
+        const cls = hit.length ? worst(hit) : u.assessed ? "ok" : "na";
+        return `<td class="cc"><i class="cell ${cls}" title="${esc(c.name)}"></i></td>`; }).join("") + `</tr>`).join("") + `</tbody>`;
+}
+function renderSet(){
+  const ov = $("#overall"); ov.hidden = !data.overall; ov.innerHTML = data.overall ? `<b>Общая оценка модели.</b> ${esc(data.overall)}` : "";
+  $("#setgrid").innerHTML = data.criteria.set.map(c => {
+    const st = data.set_criteria[c.key] || {}, s = st.status;
+    const codes = (st.issues || []).map(x => `<button class="ref" data-code="${x}">${x}</button>`).join(" ");
+    return `<div class="setc"><div class="hh"><h4>${esc(c.name)}</h4><span class="st ${s || "none"}">${ST[s] || "не оценивалось"}</span></div>
+      <div class="ref2">${esc(c.ref)}</div><p style="margin:0 0 8px;font-size:14px">${esc(st.comment || c.desc)}</p>${codes}</div>`;
+  }).join("");
+}
+function renderPassport(){
+  $("#pass").innerHTML = Object.entries(data.passport).map(([k,v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("") +
+    (data.errors?.length ? `<tr><td>Ошибки прогона</td><td>${data.errors.map(esc).join("<br>")}</td></tr>` : "");
+}
+
+function openUnit(id){
+  const u = unitById[id]; if(!u) return;
+  const iss = data.issues.filter(i => (i.unit_ids || []).includes(id)).sort((a,b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
+  $("#d-in").innerHTML = `<button class="btn ghost close" data-close>Закрыть</button>
+    <h3 id="d-title">${u.id}, ${esc(u.src_id)}</h3><div class="sec">${esc(u.section)}. Строки ${u.lines[0]}${u.lines[1] !== u.lines[0] ? "–" + u.lines[1] : ""}.
+    <button class="linkbtn" data-line="${u.lines[0]}">Показать в документе</button></div>
+    ${u.summary ? `<p class="summ"><b>Суть:</b> ${esc(u.summary)}</p>` : ""}<div class="body">${esc(u.text)}</div>
+    ${iss.length ? iss.map(issueCard).join("") : `<div class="empty">Замечаний к этому фрагменту нет.</div>`}`;
+  $("#drawer").hidden = false; $("#d-in [data-close]").focus();
+}
+function closeDrawer(){ $("#drawer").hidden = true; }
+$("#drawer").addEventListener("click", e => { if(e.target.id === "drawer" || e.target.closest("[data-close]")) closeDrawer(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape") closeDrawer(); });
+
+document.addEventListener("click", e => {
+  const u = e.target.closest("[data-unit]"); if(u){ openUnit(u.dataset.unit); return; }
+  const l = e.target.closest("[data-line]"); if(l){ closeDrawer(); gotoLine(+l.dataset.line); return; }
+  const c = e.target.closest("[data-code]");
+  if(c){ tab("issues"); $("#f-q").value = c.dataset.code; sel.q = c.dataset.code; renderIssues(); }
+});
+function tab(name){
+  $$("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  $$("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== name);
+}
+$$("#tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+
+/* ---------- аккаунт: вход, регистрация, тариф ---------- */
+let me = null, authMode = "signin", afterAuth = null;
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 4200);
+}
+async function api(url, body){
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body || {})});
+  let j = {}; try{ j = await r.json(); }catch{}
+  if(!r.ok) throw new Error(j.error || "Ошибка сервера");
+  return j;
+}
+function renderAuth(){
+  const box = $("#authbox");
+  if(!me){
+    box.innerHTML = `<button class="btn ghost sm" data-auth="signin">Войти</button><button class="btn pencil sm" data-auth="signup">Регистрация</button>`;
+  } else {
+    const ini = me.name.split(/\s+/).map(w => w[0]).join("").slice(0,2).toUpperCase();
+    box.innerHTML = `<div style="position:relative"><button class="userbtn" id="ubtn" aria-haspopup="true" aria-expanded="false">
+      <span class="ava">${esc(ini)}</span><span class="nm">${esc(me.name)}</span><span class="plan-pill ${me.plan}">${esc(me.plan_name)}</span></button>
+      <div class="umenu" id="umenu" hidden>
+        <div class="who"><b>${esc(me.name)}</b>${esc(me.email)}${me.company ? "<br>" + esc(me.company) : ""}</div>
+        <a href="#pricing" data-act="anchor">Тариф: ${esc(me.plan_name)}</a>
+        <button data-act="new">Новая проверка</button>
+        <button id="signout">Выйти</button>
+      </div></div>`;
+    $("#ubtn").onclick = e => { e.stopPropagation(); const m = $("#umenu"); m.hidden = !m.hidden; $("#ubtn").setAttribute("aria-expanded", !m.hidden); };
+    $("#signout").onclick = async () => { await api("/api/auth/signout"); me = null; renderAuth(); toast("Вы вышли из аккаунта"); };
+  }
+  $$("[data-plan]").forEach(b => {
+    const cur = me && me.plan === b.dataset.plan && b.closest(".plan");
+    b.disabled = !!cur;
+    if(b.closest(".plan")) b.textContent = cur ? "Ваш тариф" : {free:"Начать бесплатно", business:"Подключить Business", enterprise:"Обсудить пилот"}[b.dataset.plan];
+  });
+}
+document.addEventListener("click", e => { const m = $("#umenu"); if(m && !m.hidden && !e.target.closest("#umenu")) m.hidden = true; });
+
+function openAuth(mode, sub){
+  setAuthMode(mode); $("#a-err").hidden = true;
+  $("#a-sub").textContent = sub || (mode === "signup" ? "Аккаунт бесплатный. Тариф Старт подключается сразу." : "Войдите, чтобы управлять тарифом и проверками.");
+  $("#auth").hidden = false; setTimeout(() => (mode === "signup" ? $("#a-name") : $("#a-email")).focus(), 30);
+}
+function closeAuth(){ $("#auth").hidden = true; afterAuth = null; }
+function setAuthMode(m){
+  authMode = m;
+  $$(".mtabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.mode === m));
+  $$('[data-only="signup"]').forEach(x => x.hidden = m !== "signup");
+  $("#a-title").textContent = m === "signup" ? "Создать аккаунт AiqynDoc" : "Добро пожаловать в AiqynDoc";
+  $("#a-submit").textContent = m === "signup" ? "Зарегистрироваться" : "Войти";
+  $("#a-pass").autocomplete = m === "signup" ? "new-password" : "current-password";
+  $("#a-swap").innerHTML = m === "signup" ? `Уже есть аккаунт? <button type="button" class="linkbtn" data-mode="signin">Войти</button>`
+    : `Нет аккаунта? <button type="button" class="linkbtn" data-mode="signup">Зарегистрироваться</button>`;
+}
+$("#auth").addEventListener("click", e => {
+  if(e.target.id === "auth" || e.target.closest("[data-close-auth]")) return closeAuth();
+  const t = e.target.closest("[data-mode]"); if(t){ setAuthMode(t.dataset.mode); $("#a-err").hidden = true; }
+});
+document.addEventListener("keydown", e => { if(e.key === "Escape" && !$("#auth").hidden) closeAuth(); });
+$("#a-form").onsubmit = async e => {
+  e.preventDefault();
+  const body = {email:$("#a-email").value, password:$("#a-pass").value};
+  if(authMode === "signup") Object.assign(body, {name:$("#a-name").value, company:$("#a-company").value});
+  const btn = $("#a-submit"); btn.disabled = true;
+  try{
+    const j = await api("/api/auth/" + authMode, body);
+    me = j.user; $("#a-pass").value = ""; renderAuth();
+    const next = afterAuth; closeAuth();
+    toast(authMode === "signup" ? `Аккаунт создан. Сәлем, ${me.name}!` : `С возвращением, ${me.name}!`);
+    if(next) next();
+  }catch(err){ const x = $("#a-err"); x.textContent = err.message; x.hidden = false; }
+  finally{ btn.disabled = false; }
+};
+
+async function choosePlan(plan){
+  if(plan === "enterprise"){ toast("Enterprise подключаем после пилота в контуре банка. Свяжитесь с командой AiqynDoc."); return; }
+  if(!me){
+    afterAuth = () => choosePlan(plan);
+    openAuth("signup", plan === "business" ? "Создайте аккаунт, и мы сразу подключим Business." : undefined);
+    return;
+  }
+  if(plan === "free" && me.plan === "free"){ show("s-upload"); $("#drop").focus(); return; }
+  try{
+    me = (await api("/api/plan", {plan})).user; renderAuth();
+    toast(plan === "business" ? "Business подключён: 1 600 ₸ в месяц. Демо-режим, оплата не списывается." : "Тариф изменён на Старт.");
+  }catch(err){ toast(err.message); }
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-auth]"); if(a){ e.preventDefault(); openAuth(a.dataset.auth); return; }
+  const p = e.target.closest("[data-plan]"); if(p){ e.preventDefault(); choosePlan(p.dataset.plan); return; }
+  const h = e.target.closest('[data-act="home"]'); if(h){ e.preventDefault(); show("s-upload"); return; }
+  const an = e.target.closest('[data-act="anchor"]');
+  if(an){ e.preventDefault(); const m = $("#umenu"); if(m) m.hidden = true;
+    if($("#s-upload").hidden){ show("s-upload"); loadConfig(); }
+    setTimeout(() => document.querySelector(an.getAttribute("href"))?.scrollIntoView({behavior:"smooth", block:"start"}), 30); }
+});
+async function loadMe(){ try{ me = (await (await fetch("/api/auth/me")).json()).user; }catch{ me = null; } renderAuth(); }
+loadMe();
+
+loadConfig();
+</script>
+</body>
+</html>
